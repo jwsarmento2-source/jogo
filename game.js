@@ -29,10 +29,15 @@ let highScore = localStorage.getItem('magamania-highscore') || 0;
 let lives = LIVES_START;
 let energy = INITIAL_ENERGY;
 let level = 1;
-let levelStartTimer = 0; // Timer para o letreiro de nível
+let levelStartTimer = 0;
 let gameOver = false;
 let gamePaused = true;
 let keys = {};
+
+// Mobile controls state
+let touchLeft = false;
+let touchRight = false;
+let touchShoot = false;
 
 // Entities
 let player;
@@ -185,28 +190,45 @@ class Player {
         this.height = sprites.player.height;
         this.x = WIDTH / 2 - this.width / 2;
         this.y = HEIGHT - 60;
+        this.vx = 0; // Velocity X
         this.canShoot = true;
+        this.accel = 0.8;
+        this.friction = 0.85;
     }
 
     draw() {
-        ctx.drawImage(sprites.player, this.x, this.y);
+        ctx.save();
+        // Tilting effect
+        const tilt = this.vx * 0.05;
+        ctx.translate(this.x + this.width/2, this.y + this.height/2);
+        ctx.rotate(tilt);
+        ctx.drawImage(sprites.player, -this.width/2, -this.height/2);
         
         // Thruster effect
-        if (keys['ArrowLeft'] || keys['ArrowRight'] || Math.random() > 0.5) {
+        if (Math.abs(this.vx) > 0.1 || Math.random() > 0.5) {
             ctx.fillStyle = Math.random() > 0.5 ? '#FF4500' : '#FFFF00';
-            ctx.fillRect(this.x + 4, this.y + this.height, 4, 4);
-            ctx.fillRect(this.x + this.width - 8, this.y + this.height, 4, 4);
+            const ty = this.height/2;
+            ctx.fillRect(-this.width/2 + 4, ty, 4, 4 + Math.random() * 8);
+            ctx.fillRect(this.width/2 - 8, ty, 4, 4 + Math.random() * 8);
         }
+        ctx.restore();
     }
 
     update() {
-        if (keys['ArrowLeft'] && this.x > 0) this.x -= PLAYER_SPEED;
-        if (keys['ArrowRight'] && this.x < WIDTH - this.width) this.x += PLAYER_SPEED;
+        if (keys['ArrowLeft'] || touchLeft) this.vx -= this.accel;
+        if (keys['ArrowRight'] || touchRight) this.vx += this.accel;
         
-        if (keys['Space'] && this.canShoot) {
+        this.vx *= this.friction;
+        this.x += this.vx;
+
+        // Boundaries
+        if (this.x < 0) { this.x = 0; this.vx = 0; }
+        if (this.x > WIDTH - this.width) { this.x = WIDTH - this.width; this.vx = 0; }
+        
+        if ((keys['Space'] || touchShoot) && this.canShoot) {
             this.shoot();
             this.canShoot = false;
-            setTimeout(() => this.canShoot = true, 200);
+            setTimeout(() => this.canShoot = true, 150);
         }
     }
 
@@ -293,23 +315,29 @@ class Particle {
         this.x = x;
         this.y = y;
         this.color = color;
-        this.size = Math.random() * 4 + 2;
-        this.dx = (Math.random() - 0.5) * 6;
-        this.dy = (Math.random() - 0.5) * 6;
+        this.size = Math.random() * 6 + 2;
+        this.dx = (Math.random() - 0.5) * 10;
+        this.dy = (Math.random() - 0.5) * 10;
         this.life = 1.0;
+        this.decay = Math.random() * 0.02 + 0.01;
     }
 
     draw() {
+        ctx.save();
         ctx.globalAlpha = this.life;
         ctx.fillStyle = this.color;
+        // Glow effect for particles
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.color;
         ctx.fillRect(this.x, this.y, this.size, this.size);
-        ctx.globalAlpha = 1.0;
+        ctx.restore();
     }
 
     update() {
         this.x += this.dx;
         this.y += this.dy;
-        this.life -= 0.02;
+        this.dy += 0.1; // Gravity
+        this.life -= this.decay;
     }
 }
 
@@ -369,10 +397,41 @@ function handleInput() {
     window.addEventListener('keydown', e => {
         keys[e.code] = true;
         if (e.code === 'Space' && (gameOver || gamePaused)) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
             resetGame();
         }
     });
     window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // Mobile buttons (if elements exist)
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnShoot = document.getElementById('btn-shoot');
+
+    if (btnLeft) {
+        btnLeft.ontouchstart = () => touchLeft = true;
+        btnLeft.ontouchend = () => touchLeft = false;
+        btnLeft.onmousedown = () => touchLeft = true;
+        btnLeft.onmouseup = () => touchLeft = false;
+    }
+    if (btnRight) {
+        btnRight.ontouchstart = () => touchRight = true;
+        btnRight.ontouchend = () => touchRight = false;
+        btnRight.onmousedown = () => touchRight = true;
+        btnRight.onmouseup = () => touchRight = false;
+    }
+    if (btnShoot) {
+        btnShoot.ontouchstart = () => {
+            touchShoot = true;
+            if (gameOver || gamePaused) resetGame();
+        };
+        btnShoot.ontouchend = () => touchShoot = false;
+        btnShoot.onmousedown = () => {
+            touchShoot = true;
+            if (gameOver || gamePaused) resetGame();
+        };
+        btnShoot.onmouseup = () => touchShoot = false;
+    }
 }
 
 function checkCollisions() {
@@ -392,8 +451,13 @@ function checkCollisions() {
                 bullets.splice(bIndex, 1);
                 score += 100 * level;
                 
+                // Gain energy on kill (Atari Megamania mechanic)
+                energy = Math.min(INITIAL_ENERGY, energy + 2);
+                shake = 5;
+                
                 if (enemies.length === 0) {
                     level++;
+                    score += Math.floor(energy * 10); // Bonus energy score
                     resetLevel();
                 }
             }
