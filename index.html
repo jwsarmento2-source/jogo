@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magamania - Atari Classic Clone</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui-top">
+            <div id="score-container">SCORE: <span id="score">000000</span></div>
+            <div id="high-score-container">HI-SCORE: <span id="high-score">000000</span></div>
+        </div>
+        
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui-bottom">
+            <div id="energy-bar-wrapper">
+                <div id="energy-bar"></div>
+            </div>
+            <div id="lives-container">
+                LIVES: <span id="lives">3</span>
+            </div>
+        </div>
+
+        <div id="crt-overlay"></div>
+
+        <div id="overlay" class="hidden">
+            <h1 id="overlay-title">GAME OVER</h1>
+            <p id="overlay-msg">PRESS SPACE TO RESTART</p>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>
